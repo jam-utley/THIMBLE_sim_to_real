@@ -162,6 +162,8 @@ TICKS_PER_RAD = 1500.0 / (2.0 * math.pi)
 TICK_MIN, TICK_MAX = 0, 1500
 TICK_SPAN = TICK_MAX - TICK_MIN    # one full turn; tick 0 and tick 1500 are the same physical angle
 TICK_MARGIN = 20                   # keep targets this far (~5 deg) from the 0/1500 wrap point
+DEFAULT_TOL_DEG = 5.0              # a leg joint whose default pose is at most this far outside its
+                                   # reachable range is held at the nearest reachable angle (warning)
 USD_LIMITS_DEG = dict(JOINT_LIMITS_DEG)   # the joints' real ranges; JOINT_LIMITS_DEG may be narrowed
                                           # to what the servo can reach (apply_reachable_limits)
  
@@ -193,8 +195,16 @@ def apply_reachable_limits(calib: dict, joints) -> list[str]:
         JOINT_LIMITS_DEG[j] = r
         d = math.degrees(DEFAULT_JOINT_POS[j])
         if not (r[0] <= d <= r[1]):
-            problems.append(f"{j}: default pose {d:+.0f} deg is beyond the servo's 0/1500 point "
-                            f"(reachable {r[0]:+.0f}..{r[1]:+.0f} deg) -> re-mount the horn near tick 750")
+            near = min(max(d, r[0]), r[1])
+            if j in NECK_JOINTS:
+                print(f"[range] note: {j} held at {near:+.0f} deg instead of {d:+.0f} deg "
+                      "(the policy never moves the neck)")
+            elif abs(near - d) <= DEFAULT_TOL_DEG:
+                print(f"[range] WARNING: {j} default {d:+.0f} deg is past the servo's 0/1500 point; "
+                      f"held at {near:+.0f} deg instead ({abs(near - d):.0f} deg off; re-horn later)")
+            else:
+                problems.append(f"{j}: default pose {d:+.0f} deg is beyond the servo's 0/1500 point "
+                                f"(reachable {r[0]:+.0f}..{r[1]:+.0f} deg) -> re-mount the horn near tick 750")
         if r != (lo, hi):
             rows.append(f"  {j:20s} usable {r[0]:+6.0f} .. {r[1]:+5.0f} deg  (full range {lo:+4.0f} .. {hi:+4.0f})")
     if rows:
@@ -420,9 +430,11 @@ class ServoGroup:
         return dict(self.last_q)
  
     def write_q(self, q: dict[str, float], ms: int):
+        """Every command (walking, standing, start-up) is held inside the reachable range."""
         for j, sid in self.servos.items():
             if j in q:
-                self.bus.move(sid, self.to_ticks(j, q[j]), ms)
+                lo, hi = (math.radians(a) for a in JOINT_LIMITS_DEG[j])
+                self.bus.move(sid, self.to_ticks(j, min(max(q[j], lo), hi)), ms)
  
     def torque(self, on: bool):
         for sid in self.servos.values():
@@ -860,7 +872,7 @@ def preflight(groups: dict[str, ServoGroup], imu) -> None:
                                 "pose until preflight passes.")
             vin = g.bus.read_vin_mv(sid)
             temp = g.bus.read_temp_c(sid)
-            lo, hi = JOINT_LIMITS_DEG[j]
+            lo, hi = USD_LIMITS_DEG[j]
             print(f"  {g.name:9s} {j:20s} ID {sid:2d}  {math.degrees(q):+7.1f} deg  "
                   f"{(vin or 0) / 1000:5.2f} V  {temp} C")
             if vin is not None and vin < MIN_VIN_MV:

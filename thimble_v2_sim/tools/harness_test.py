@@ -91,7 +91,8 @@ def write_targets(group: wc.ServoGroup, q: dict[str, float], ms: int, t0: float)
     out = {}
     for j, sid in group.servos.items():
         if j in q:
-            tick = int(min(max(group.to_ticks(j, q[j]), wc.TICK_MIN), wc.TICK_MAX))
+            lo, hi = (math.radians(x) for x in wc.JOINT_LIMITS_DEG[j])   # reachable range
+            tick = int(min(max(group.to_ticks(j, min(max(q[j], lo), hi)), wc.TICK_MIN), wc.TICK_MAX))
             group.bus.move(sid, tick, ms)
             out[j] = (tick, time.perf_counter() - t0)
     return out
