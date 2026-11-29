@@ -134,7 +134,7 @@ JOINT_LIMITS_DEG = {
 }
  
 # ---- servo buses. Ports by USB serial number, so left/right/neck can never swap.
-BUS_BAUD = 115200             # default baud for every servo (your servos answer at 115200)
+BUS_BAUD = 115_200             # default baud for every servo (your servos answer at 115200)
 SERVO_BAUD: dict[str, int] = {}  # exceptions, joint -> baud, e.g. {"knee_left": 1_000_000}.
                                  # The port switches baud for that servo only (see HiwonderBus).
                                  # Same as --servo-baud knee_left=1000000 on the command line.
@@ -160,6 +160,47 @@ LEG_BUSES = ["leg_left", "leg_right"]
 # spec gives the same 4.167 ticks/deg, so the scale holds either way; only the range differs.
 TICKS_PER_RAD = 1500.0 / (2.0 * math.pi)
 TICK_MIN, TICK_MAX = 0, 1500
+TICK_SPAN = TICK_MAX - TICK_MIN    # one full turn; tick 0 and tick 1500 are the same physical angle
+TICK_MARGIN = 20                   # keep targets this far (~5 deg) from the 0/1500 wrap point
+USD_LIMITS_DEG = dict(JOINT_LIMITS_DEG)   # the joints' real ranges; JOINT_LIMITS_DEG may be narrowed
+                                          # to what the servo can reach (apply_reachable_limits)
+ 
+ 
+def reachable_limits_deg(joint: str, c: dict) -> tuple[float, float] | None:
+    """Part of the joint's USD range that maps inside ticks [MARGIN, 1500 - MARGIN].
+ 
+    A joint whose calibrated zero sits near the servo's 0/1500 point can't be commanded past
+    that point without the servo turning the long way round, so targets must stay on one side.
+    """
+    a = c["dir"] * (TICK_MIN + TICK_MARGIN - c["zero_tick"]) / TICKS_PER_RAD
+    b = c["dir"] * (TICK_MAX - TICK_MARGIN - c["zero_tick"]) / TICKS_PER_RAD
+    r0, r1 = sorted((math.degrees(a), math.degrees(b)))
+    lo, hi = USD_LIMITS_DEG[joint]
+    lo2, hi2 = max(lo, r0), min(hi, r1)
+    return (lo2, hi2) if lo2 < hi2 else None
+ 
+ 
+def apply_reachable_limits(calib: dict, joints) -> list[str]:
+    """Narrow JOINT_LIMITS_DEG to the reachable part. Returns problems (default pose unreachable)."""
+    problems, rows = [], []
+    for j in joints:
+        r = reachable_limits_deg(j, calib[j])
+        lo, hi = USD_LIMITS_DEG[j]
+        if r is None:
+            problems.append(f"{j}: no part of its range [{lo}, {hi}] deg fits inside ticks 0-1500 "
+                            f"(zero_tick {calib[j]['zero_tick']}) -> re-mount the horn near tick 750")
+            continue
+        JOINT_LIMITS_DEG[j] = r
+        d = math.degrees(DEFAULT_JOINT_POS[j])
+        if not (r[0] <= d <= r[1]):
+            problems.append(f"{j}: default pose {d:+.0f} deg is beyond the servo's 0/1500 point "
+                            f"(reachable {r[0]:+.0f}..{r[1]:+.0f} deg) -> re-mount the horn near tick 750")
+        if r != (lo, hi):
+            rows.append(f"  {j:20s} usable {r[0]:+6.0f} .. {r[1]:+5.0f} deg  (full range {lo:+4.0f} .. {hi:+4.0f})")
+    if rows:
+        print("[range] joints whose zero sits close to the servo's 0/1500 point; targets are limited to:")
+        print("\n".join(rows))
+    return problems
 CALIBRATION_FILE = "thimble_calibration.json"   # written by `calibrate`
  
 # ---- servo timing
@@ -340,6 +381,7 @@ class ServoGroup:
         self.calib = calib
         self.last_q = {j: DEFAULT_JOINT_POS[j] for j in servos}
         self.fails = {j: 0 for j in servos}
+        self.wrapped: set[str] = set()     # joints whose last reading was across the 0/1500 point
         self._health_i = 0
  
     def to_ticks(self, joint: str, q: float) -> int:
@@ -347,8 +389,25 @@ class ServoGroup:
         return round(c["zero_tick"] + c["dir"] * q * TICKS_PER_RAD)
  
     def to_rad(self, joint: str, ticks: int) -> float:
+        """Ticks -> joint angle, unwrapped by whole turns into the joint's real range.
+ 
+        Readings a full turn off (e.g. -364 deg for a joint at -4 deg) happen when the joint sits
+        just past the servo's 0/1500 point. Such joints are noted in self.wrapped, because the
+        servo itself would also take the long way round if commanded from there.
+        """
         c = self.calib[joint]
-        return c["dir"] * (ticks - c["zero_tick"]) / TICKS_PER_RAD
+        lo, hi = (math.radians(a) for a in USD_LIMITS_DEG[joint])
+        best = None
+        for k in (0, -1, 1):                       # k = 0 first: ties keep the raw reading
+            q = c["dir"] * (ticks + k * TICK_SPAN - c["zero_tick"]) / TICKS_PER_RAD
+            dist = max(lo - q, 0.0, q - hi)
+            if best is None or dist < best[0] - 1e-9:
+                best = (dist, q, k)
+        if best[2]:
+            self.wrapped.add(joint)
+        else:
+            self.wrapped.discard(joint)
+        return best[1]
  
     def read_q(self) -> dict[str, float]:
         for j, sid in self.servos.items():
@@ -786,12 +845,19 @@ def preflight(groups: dict[str, ServoGroup], imu) -> None:
     """Every servo answers, supply and temperature are sane, trunk is upright."""
     problems = []
     for g in groups.values():
+        problems += apply_reachable_limits(g.calib, list(g.servos))
+    for g in groups.values():
         for j, sid in g.servos.items():
             t = g.bus.read_pos(sid, deadline_s=0.05)
             if t is None:
                 problems.append(f"{g.name}: {j} (ID {sid}) did not answer")
                 continue
             q = g.to_rad(j, t)
+            if j in g.wrapped:
+                problems.append(f"{j}: raw tick {t} is on the far side of the servo's 0/1500 point "
+                                f"(joint at {math.degrees(q):+.0f} deg). Moving it now could make the servo "
+                                "turn the long way. With torque off, nudge it by hand toward its default "
+                                "pose until preflight passes.")
             vin = g.bus.read_vin_mv(sid)
             temp = g.bus.read_temp_c(sid)
             lo, hi = JOINT_LIMITS_DEG[j]
@@ -889,6 +955,9 @@ def run_walk(args):
                     fault = f"{g.name}: {j} missed {n} reads in a row"
             if imu.fails >= MAX_CONSECUTIVE_READ_FAILS:
                 fault = f"IMU missed {imu.fails} reads in a row"
+            for g in legs:
+                if g.wrapped:
+                    fault = f"{sorted(g.wrapped)} moved past the servo's 0/1500 point"
             if fault:
                 break
  
@@ -1025,6 +1094,12 @@ def run_calibrate(args):
                     print("  no reply, skipped")
                     continue
                 zero = int(np.median(reads))
+                worst = [reachable_limits_deg(j, {"zero_tick": zero, "dir": d}) for d in (1, -1)]
+                lo, hi = USD_LIMITS_DEG[j]
+                if any(r is None or r != (lo, hi) for r in worst):
+                    print(f"  WARNING: zero tick {zero} is close to the servo's 0/1500 point; part of "
+                          f"{j}'s range [{lo}, {hi}] deg may be unreachable. Best: re-mount the horn "
+                          "with the servo near tick 750 and calibrate this joint again.")
                 sign = 1.0 if DEFAULT_JOINT_POS[j] >= 0 else -1.0      # test toward the default pose
                 g.bus.torque(sid, True)
                 g.bus.move(sid, zero, 300)

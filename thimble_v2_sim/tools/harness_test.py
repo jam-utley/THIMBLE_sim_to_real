@@ -301,8 +301,11 @@ def main():
                 j, n = g.worst_fail()
                 if n >= wc.MAX_CONSECUTIVE_READ_FAILS:
                     fault = f"{g.name}: {j} missed {n} reads in a row"
+            for g in legs:
+                if g.wrapped:
+                    fault = f"{sorted(g.wrapped)} moved past the servo's 0/1500 point"
             for j in J:
-                lo, hi = wc.JOINT_LIMITS_DEG[j]
+                lo, hi = wc.USD_LIMITS_DEG[j]
                 deg = math.degrees(q[j])
                 if deg < lo - LIMIT_FAULT_MARGIN_DEG or deg > hi + LIMIT_FAULT_MARGIN_DEG:
                     fault = f"{j} reads {deg:+.0f} deg, outside [{lo}, {hi}] (calibration or horn?)"
