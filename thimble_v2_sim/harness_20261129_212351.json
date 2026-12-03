@@ -1,0 +1,153 @@
+{
+  "created": "20261129_212351",
+  "policy": "/home/thimble-manager/THIMBLE_sim_to_real/thimble_v2_sim/logs/rsl_rl/thimble_flat/2026-11-25_16-48-01/exported/policy_nov25.npz",
+  "calibration_file": "/home/thimble-manager/THIMBLE_sim_to_real/thimble_v2_sim/thimble_calibration.json",
+  "calibration": {
+    "scapula_left": {
+      "zero_tick": 8,
+      "dir": -1
+    },
+    "scapula_right": {
+      "zero_tick": 1470,
+      "dir": -1
+    },
+    "hip_left": {
+      "zero_tick": 38,
+      "dir": 1
+    },
+    "hip_right": {
+      "zero_tick": 25,
+      "dir": -1
+    },
+    "roll_to_pitch_left": {
+      "zero_tick": 1096,
+      "dir": -1
+    },
+    "roll_to_pitch_right": {
+      "zero_tick": 411,
+      "dir": -1
+    },
+    "knee_left": {
+      "zero_tick": 1464,
+      "dir": -1
+    },
+    "knee_right": {
+      "zero_tick": 36,
+      "dir": 1
+    },
+    "ankle_left": {
+      "zero_tick": 637,
+      "dir": -1
+    },
+    "ankle_right": {
+      "zero_tick": 4,
+      "dir": -1
+    }
+  },
+  "ticks_per_rad": 238.73241463784302,
+  "policy_dt_s": 0.02,
+  "move_ms": 20,
+  "action_scale": 0.5,
+  "action_clip": 1.0,
+  "joint_order": [
+    "scapula_left",
+    "scapula_right",
+    "hip_left",
+    "hip_right",
+    "roll_to_pitch_left",
+    "roll_to_pitch_right",
+    "knee_left",
+    "knee_right",
+    "ankle_left",
+    "ankle_right"
+  ],
+  "default_joint_pos_rad": {
+    "scapula_left": 0.0,
+    "scapula_right": 0.0,
+    "hip_left": 0.0,
+    "hip_right": 0.0,
+    "roll_to_pitch_left": -0.4363323129985824,
+    "roll_to_pitch_right": 0.4363323129985824,
+    "knee_left": 1.0471975511965976,
+    "knee_right": 1.0471975511965976,
+    "ankle_left": -0.6108652381980153,
+    "ankle_right": -0.6108652381980153
+  },
+  "joint_limits_deg": {
+    "scapula_left": [
+      -30,
+      30
+    ],
+    "scapula_right": [
+      -30,
+      30
+    ],
+    "hip_left": [
+      -4.32,
+      25
+    ],
+    "hip_right": [
+      -25,
+      1.2
+    ],
+    "roll_to_pitch_left": [
+      -70,
+      30
+    ],
+    "roll_to_pitch_right": [
+      -30,
+      70
+    ],
+    "knee_left": [
+      -3.84,
+      90
+    ],
+    "knee_right": [
+      -3.84,
+      90
+    ],
+    "ankle_left": [
+      -90,
+      90
+    ],
+    "ankle_right": [
+      -90,
+      -3.84
+    ]
+  },
+  "buses": {
+    "leg_left": {
+      "port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C4C126738-if00",
+      "servos": {
+        "hip_left": 12,
+        "roll_to_pitch_left": 13,
+        "knee_left": 14,
+        "ankle_left": 15
+      }
+    },
+    "leg_right": {
+      "port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C4C125142-if00",
+      "servos": {
+        "hip_right": 22,
+        "roll_to_pitch_right": 23,
+        "knee_right": 24,
+        "ankle_right": 25
+      }
+    }
+  },
+  "baud": 115200,
+  "vx": 0.3,
+  "duration_s": 10.0,
+  "stand_before_s": 2.0,
+  "stand_after_s": 2.0,
+  "imu": "none (fixed upright, zero rate)",
+  "fake_servos": false,
+  "skipped_joints": [
+    "scapula_left",
+    "scapula_right"
+  ],
+  "servo_baud_overrides": {
+    "head_yaw": 1000000
+  },
+  "notes": "t_* columns are seconds since the start of the stand_before phase. target_* columns hold the most recent command sent to that joint; t_sent_s is when it was sent. meas_* columns are empty when a read was missed. kind=policy rows feed the policy; kind=extra rows are additional reads between policy steps."
+}

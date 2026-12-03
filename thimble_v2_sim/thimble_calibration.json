@@ -4,31 +4,31 @@
     "dir": -1
   },
   "scapula_left": {
-    "zero_tick": 8,
+    "zero_tick": 735,
     "dir": -1
   },
   "hip_left": {
-    "zero_tick": 38,
-    "dir": 1
+    "zero_tick": 747,
+    "dir": -1
   },
   "roll_to_pitch_left": {
     "zero_tick": 1096,
     "dir": -1
   },
   "knee_left": {
-    "zero_tick": 1464,
+    "zero_tick": 749,
     "dir": -1
   },
   "ankle_left": {
-    "zero_tick": 1486,
+    "zero_tick": 637,
     "dir": -1
   },
   "scapula_right": {
-    "zero_tick": 1470,
+    "zero_tick": 750,
     "dir": -1
   },
   "hip_right": {
-    "zero_tick": 25,
+    "zero_tick": 749,
     "dir": -1
   },
   "roll_to_pitch_right": {
@@ -36,12 +36,12 @@
     "dir": -1
   },
   "knee_right": {
-    "zero_tick": 36,
+    "zero_tick": 740,
     "dir": 1
   },
   "ankle_right": {
-    "zero_tick": 4,
-    "dir": -1
+    "zero_tick": 751,
+    "dir": 1
   },
   "neck_c7_vertebra": {
     "zero_tick": 550,
