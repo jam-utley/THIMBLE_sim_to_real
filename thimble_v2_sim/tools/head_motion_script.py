@@ -59,7 +59,7 @@ MAX_SPEED_DEG_S = {                     # hard cap on commanded joint speed (rat
     "head_roll": 90.0,
 }
 APPROACH_SPEED_DEG_S = 30.0             # start-up and finish moves to/from neutral
-LIMIT_MARGIN_DEG = 3.0                  # stay this far inside the USD joint limits
+LIMIT_MARGIN_DEG = 10.0                  # stay this far inside the USD joint limits
 HEAD_SERVO_BAUD = {"head_yaw": 1_000_000}   # head_yaw answers at 1 Mbps (Turn 118). Delete the entry
                                             # once it is set to 115200; --servo-baud overrides this.
 HEALTH_EVERY_N_STEPS = 50               # voltage + temperature of one servo, round-robin (~1 s)
