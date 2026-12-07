@@ -264,8 +264,8 @@ def build_motions() -> dict[str, Motion]:
     look_around = Keyframes(
         go(1.2, yaw=-70, pitch=-15, hold=0.8),
         go(1.8, yaw=70, pitch=-15, hold=0.8),
-        go(1.0, yaw=0, neck=45, pitch=-20, hold=0.6),
-        go(1.0, neck=35, pitch=-35, hold=1.0),
+        go(1.0, yaw=0, neck=0, pitch=-20, hold=0.6),
+        go(1.0, neck=0, pitch=-35, hold=1.0),
     )
     curious_tilt = Keyframes(
         go(0.6, roll=20, pitch=-25, hold=1.0),
