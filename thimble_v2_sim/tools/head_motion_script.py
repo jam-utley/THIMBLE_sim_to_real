@@ -262,8 +262,8 @@ def build_motions() -> dict[str, Motion]:
         go(0.40, yaw=0, hold=1.0),
     )
     look_around = Keyframes(
-        go(1.2, yaw=-70, pitch=-30, hold=0.8),
-        go(1.8, yaw=70, pitch=-30, hold=0.8),
+        go(1.2, yaw=-70, pitch=-15, hold=0.8),
+        go(1.8, yaw=70, pitch=-15, hold=0.8),
         go(1.0, yaw=0, neck=45, pitch=-20, hold=0.6),
         go(1.0, neck=35, pitch=-35, hold=1.0),
     )
